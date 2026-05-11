@@ -30,8 +30,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-<<<<<<< Updated upstream
-=======
 *.zip
-*.zip
->>>>>>> Stashed changes

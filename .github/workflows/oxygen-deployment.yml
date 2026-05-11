@@ -29,7 +29,7 @@ jobs:
           cache-dependency-path: hydrogen/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --legacy-peer-deps
         working-directory: hydrogen
 
       - name: Build & deploy to Oxygen
