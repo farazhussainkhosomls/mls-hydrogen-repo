@@ -37,7 +37,7 @@ jobs:
         working-directory: hydrogen
 
       - name: Build and Publish to Oxygen
-        run: npx shopify hydrogen deploy
+        run: npm run deploy -- --force
         working-directory: hydrogen
         env:
           SHOPIFY_HYDROGEN_DEPLOYMENT_TOKEN: ${{ secrets.OXYGEN_DEPLOYMENT_TOKEN_1000136962 }}
