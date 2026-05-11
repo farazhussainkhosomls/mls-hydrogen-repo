@@ -5,8 +5,9 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import type { LoaderFunctionArgs } from "@shopify/remix-oxygen";
+import type { LinksFunction, LoaderFunctionArgs } from "react-router";
 import { useNonce } from "@shopify/hydrogen";
+import styles from "./styles.css?url";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Header } from "./components/layout/Header";
 import { Footer } from "./components/layout/Footer";
@@ -15,7 +16,10 @@ import { AnnouncementBar } from "./components/layout/AnnouncementBar";
 import { QuickBuyDrawer } from "./components/product/QuickBuyDrawer";
 import { Toaster } from "./components/ui/sonner";
 import { useCartSync } from "./hooks/useCartSync";
-import "./styles.css";
+
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: styles },
+];
 
 export async function loader({ context }: LoaderFunctionArgs) {
   return {};
