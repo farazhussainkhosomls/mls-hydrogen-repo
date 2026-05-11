@@ -117,34 +117,7 @@ export function ReelsCarousel() {
 
       <HScroller>
         {reels.map((r, i) => (
-          <button
-            key={r.id}
-            onClick={() => setActiveIndex(i)}
-            className="group relative aspect-[9/16] w-[160px] flex-shrink-0 snap-start overflow-hidden rounded-xl bg-muted shadow-sm transition-transform hover:-translate-y-1 md:w-[220px]"
-          >
-            {r.poster && (
-              <img
-                src={shopifyImageUrl(r.poster, 400)}
-                alt={r.title}
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-charcoal/85 via-charcoal/10 to-transparent" />
-            <div className="absolute inset-0 grid place-items-center">
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-off-white/90 text-charcoal shadow-md transition-transform group-hover:scale-110">
-                <Play className="ml-0.5 h-5 w-5 fill-current" />
-              </span>
-            </div>
-            <div className="absolute inset-x-2 bottom-2 text-left">
-              <div className="line-clamp-2 text-xs font-semibold text-off-white">
-                {r.title}
-              </div>
-              <div className="mt-0.5 text-[11px] font-bold text-crimson-foreground">
-                {formatPrice(r.price.amount, r.price.currencyCode)}
-              </div>
-            </div>
-          </button>
+          <ReelCard key={r.id} reel={r} onOpen={() => setActiveIndex(i)} />
         ))}
       </HScroller>
 
@@ -158,6 +131,67 @@ export function ReelsCarousel() {
         )}
       </AnimatePresence>
     </section>
+  );
+}
+
+function ReelCard({ reel: r, onOpen }: { reel: ReelProduct; onOpen: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const handleMouseEnter = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    v.play().catch(() => {});
+  };
+
+  const handleMouseLeave = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = 0;
+  };
+
+  return (
+    <button
+      onClick={onOpen}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className="group relative aspect-[9/16] w-[160px] flex-shrink-0 snap-start overflow-hidden rounded-xl bg-muted shadow-sm transition-transform hover:-translate-y-1 md:w-[220px]"
+    >
+      {/* Poster image */}
+      {r.poster && (
+        <img
+          src={shopifyImageUrl(r.poster, 400)}
+          alt={r.title}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-0"
+        />
+      )}
+      {/* Hover video */}
+      {r.videoUrl && (
+        <video
+          ref={videoRef}
+          src={r.videoUrl}
+          muted
+          playsInline
+          loop
+          preload="none"
+          className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-charcoal/85 via-charcoal/10 to-transparent" />
+      <div className="absolute inset-0 grid place-items-center">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-off-white/90 text-charcoal shadow-md transition-all duration-300 group-hover:scale-110 group-hover:opacity-0">
+          <Play className="ml-0.5 h-5 w-5 fill-current" />
+        </span>
+      </div>
+      <div className="absolute inset-x-2 bottom-2 text-left">
+        <div className="line-clamp-2 text-xs font-semibold text-off-white">{r.title}</div>
+        <div className="mt-0.5 text-[11px] font-bold text-crimson-foreground">
+          {formatPrice(r.price.amount, r.price.currencyCode)}
+        </div>
+      </div>
+    </button>
   );
 }
 

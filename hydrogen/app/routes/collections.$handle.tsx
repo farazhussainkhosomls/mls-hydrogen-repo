@@ -247,7 +247,7 @@ function ProductCard({ product }: { product: ShopifyProduct }) {
   const onSale = variants.some((v) => v.compareAtPrice);
   const images = node.images.edges.map((e) => e.node);
   const img1 = images[0];
-  const img2 = images[1] ?? img1;
+  const img2 = images[1] ?? null; // null if no second image (no hover swap)
 
   const hasOptions =
     variants.length > 1 ||

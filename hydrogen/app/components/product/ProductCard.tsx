@@ -35,7 +35,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
 
   const images = node.images.edges.map((e) => e.node);
   const primary = images[0];
-  const secondary = images[1] ?? primary;
+  const secondary = images[1] ?? null;
   const origin = useMemo(() => getOriginFromTags(node.tags), [node.tags]);
 
   const currency = node.priceRange.minVariantPrice.currencyCode;
@@ -94,7 +94,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
             src={shopifyImageUrl(secondary.url, 600)}
             alt={secondary.altText ?? node.title}
             loading="lazy"
-            className="absolute inset-0 h-full w-full scale-105 object-cover opacity-0 transition-all duration-500 group-hover:opacity-100"
+            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
           />
         )}
 

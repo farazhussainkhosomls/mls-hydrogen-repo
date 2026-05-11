@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "@shopify/remix-oxygen";
 import { useLoaderData } from "react-router";
 import { CartForm } from "@shopify/hydrogen";
@@ -23,6 +23,7 @@ const PRODUCT_QUERY = `#graphql
           price { amount currencyCode }
           compareAtPrice { amount currencyCode }
           selectedOptions { name value }
+          image { url altText }
         }
       }
     }
@@ -52,6 +53,13 @@ export default function Product() {
   const [qty, setQty] = useState(1);
 
   const variant = variants.find((v) => v.id === selectedVariantId) ?? variants[0];
+
+  // When variant changes, jump to its image if it has one
+  useEffect(() => {
+    if (!variant?.image?.url) return;
+    const idx = images.findIndex((img) => img.url === variant.image!.url);
+    if (idx !== -1) setActiveImage(idx);
+  }, [selectedVariantId]); // eslint-disable-line react-hooks/exhaustive-deps
   const currency = variant?.price.currencyCode ?? "AED";
 
   const hasOptions =

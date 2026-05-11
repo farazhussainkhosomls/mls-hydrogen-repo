@@ -245,6 +245,10 @@ export function getOriginFromTags(tags: string[] = []): string | null {
   for (const t of tags) {
     const k = t.toLowerCase().trim().replace(/\s+/g, "-");
     if (origins[k]) return origins[k];
+    // also check each individual word (e.g. "Australian Wagyu" → "australian")
+    for (const word of t.toLowerCase().trim().split(/[\s-]+/)) {
+      if (origins[word]) return origins[word];
+    }
   }
   return null;
 }
