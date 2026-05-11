@@ -199,43 +199,49 @@ export default function Product() {
             inputs={{ lines: [{ merchandiseId: variant?.id ?? "", quantity: qty }] }}
             action={CartForm.ACTIONS.LinesAdd}
           >
-            <div className="flex items-center gap-3">
-              {/* Qty selector */}
-              <div className="flex items-center rounded-lg border border-border">
+            {(fetcher) => (
+              <div className="flex items-center gap-3">
+                {/* Qty selector */}
+                <div className="flex items-center rounded-lg border border-border">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-8 text-center text-sm font-semibold">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => q + 1)}
+                    className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Add to Cart */}
                 <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  type="submit"
+                  disabled={!variant?.availableForSale || fetcher.state !== "idle"}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-crimson px-6 py-3 text-sm font-bold uppercase tracking-wide text-crimson-foreground transition-colors hover:bg-rich-red disabled:opacity-50"
                 >
-                  <Minus className="h-4 w-4" />
+                  {fetcher.state !== "idle"
+                    ? "Adding…"
+                    : variant?.availableForSale
+                    ? "Add to Cart"
+                    : "Out of Stock"}
                 </button>
-                <span className="w-8 text-center text-sm font-semibold">{qty}</span>
+
+                {/* Wishlist */}
                 <button
                   type="button"
-                  onClick={() => setQty((q) => q + 1)}
-                  className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                  className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-crimson hover:text-crimson"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Heart className="h-5 w-5" />
                 </button>
               </div>
-
-              {/* Add to Cart */}
-              <button
-                type="submit"
-                disabled={!variant?.availableForSale}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-crimson px-6 py-3 text-sm font-bold uppercase tracking-wide text-crimson-foreground transition-colors hover:bg-rich-red disabled:opacity-50"
-              >
-                {variant?.availableForSale ? "Add to Cart" : "Out of Stock"}
-              </button>
-
-              {/* Wishlist */}
-              <button
-                type="button"
-                className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-crimson hover:text-crimson"
-              >
-                <Heart className="h-5 w-5" />
-              </button>
-            </div>
+            )}
           </CartForm>
 
           {/* Trust badges */}

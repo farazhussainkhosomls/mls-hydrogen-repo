@@ -24,8 +24,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
       throw new Error(`${action} cart action not defined`);
   }
 
-  const headers = cart.setCartId(result.cart.id);
-  return data({ cart: result.cart, errors: result.errors }, { headers });
+  const headers = result.cart?.id ? cart.setCartId(result.cart.id) : new Headers();
+  return data({ cart: result.cart ?? null, errors: result.errors ?? [] }, { headers });
 }
 
 export async function loader({ context }: LoaderFunctionArgs) {
