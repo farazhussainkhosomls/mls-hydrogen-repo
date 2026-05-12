@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "@shopify/remix-oxygen";
 import { useLoaderData } from "react-router";
-import { CartForm } from "@shopify/hydrogen";
-import { Heart, Minus, Plus, Truck, ShieldCheck, RefreshCw } from "lucide-react";
+import { Heart, Minus, Plus, Truck, ShieldCheck, RefreshCw, Loader2 } from "lucide-react";
 import { OriginBadge } from "~/components/product/OriginBadge";
 import { StockBadge } from "~/components/product/StockBadge";
-import { formatPrice, getOriginFromTags, shopifyImageUrl } from "~/lib/shopify";
+import { formatPrice, getOriginFromTags, shopifyImageUrl, type ShopifyProduct } from "~/lib/shopify";
+import { useCartStore } from "~/stores/cartStore";
+import { useWishlistStore } from "~/stores/wishlistStore";
+import { toast } from "sonner";
 import { Link } from "react-router";
 import mlsLogo from "~/assets/mls-logo.png";
 
@@ -14,9 +16,12 @@ const PRODUCT_QUERY = `#graphql
     product(handle: $handle) {
       id title handle descriptionHtml vendor
       tags
-      featuredImage { url altText }
       images(first: 10) { nodes { url altText } }
       options { name values }
+      priceRange {
+        minVariantPrice { amount currencyCode }
+        maxVariantPrice { amount currencyCode }
+      }
       variants(first: 50) {
         nodes {
           id title availableForSale quantityAvailable
@@ -52,19 +57,71 @@ export default function Product() {
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
 
-  const variant = variants.find((v) => v.id === selectedVariantId) ?? variants[0];
+  const addItem = useCartStore((s) => s.addItem);
+  const isLoading = useCartStore((s) => s.isLoading);
+  const wishlisted = useWishlistStore((s) => s.has(product.id));
+  const toggleWishlist = useWishlistStore((s) => s.toggle);
 
-  // When variant changes, jump to its image if it has one
+  const variant = variants.find((v) => v.id === selectedVariantId) ?? variants[0];
+  const currency = variant?.price.currencyCode ?? "AED";
+
+  // Jump to variant's image when selection changes
   useEffect(() => {
     if (!variant?.image?.url) return;
     const idx = images.findIndex((img) => img.url === variant.image!.url);
     if (idx !== -1) setActiveImage(idx);
   }, [selectedVariantId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const currency = variant?.price.currencyCode ?? "AED";
 
   const hasOptions =
     product.options.length > 1 ||
     product.options.some((o) => o.values.length > 1 && o.values[0] !== "Default Title");
+
+  // Build ShopifyProduct shape so CartDrawer can display it
+  const shopifyProduct: ShopifyProduct = {
+    node: {
+      id: product.id,
+      title: product.title,
+      handle: product.handle,
+      description: "",
+      descriptionHtml: product.descriptionHtml ?? "",
+      tags: product.tags,
+      vendor: product.vendor ?? "",
+      productType: "",
+      availableForSale: variants.some((v) => v.availableForSale),
+      priceRange: product.priceRange,
+      images: { edges: images.map((img) => ({ node: img })) },
+      variants: {
+        edges: variants.map((v) => ({
+          node: {
+            id: v.id,
+            title: v.title,
+            availableForSale: v.availableForSale,
+            quantityAvailable: v.quantityAvailable ?? null,
+            price: v.price,
+            compareAtPrice: v.compareAtPrice ?? null,
+            selectedOptions: v.selectedOptions,
+          },
+        })),
+      },
+      options: product.options,
+    },
+  };
+
+  const handleAddToCart = async () => {
+    if (!variant) return;
+    await addItem({
+      product: shopifyProduct,
+      variantId: variant.id,
+      variantTitle: variant.title,
+      price: variant.price,
+      quantity: qty,
+      selectedOptions: variant.selectedOptions,
+    });
+    toast.success("Added to cart", {
+      description: `${product.title}${variant.title !== "Default Title" ? ` · ${variant.title}` : ""}`,
+      position: "top-center",
+    });
+  };
 
   return (
     <div className="bg-background min-h-screen">
@@ -89,17 +146,11 @@ export default function Product() {
               <img
                 src={shopifyImageUrl(images[activeImage].url, 800)}
                 alt={images[activeImage].altText ?? product.title}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover transition-opacity duration-300"
+                key={activeImage}
               />
             )}
-            {/* Watermark logo */}
-            <img
-              src={mlsLogo}
-              alt=""
-              aria-hidden
-              className="absolute right-4 top-4 h-10 w-auto opacity-60"
-            />
-            {/* Origin badge */}
+            <img src={mlsLogo} alt="" aria-hidden className="absolute right-4 top-4 h-10 w-auto opacity-60" />
             <div className="absolute left-4 top-4 flex flex-col gap-1.5">
               <OriginBadge origin={origin} />
               {variant?.compareAtPrice && (
@@ -110,7 +161,6 @@ export default function Product() {
             </div>
           </div>
 
-          {/* Thumbnails */}
           {images.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {images.map((img, i) => (
@@ -119,14 +169,10 @@ export default function Product() {
                   type="button"
                   onClick={() => setActiveImage(i)}
                   className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
-                    i === activeImage ? "border-crimson" : "border-transparent"
+                    i === activeImage ? "border-crimson" : "border-transparent hover:border-muted-foreground"
                   }`}
                 >
-                  <img
-                    src={shopifyImageUrl(img.url, 160)}
-                    alt={img.altText ?? product.title}
-                    className="h-full w-full object-cover"
-                  />
+                  <img src={shopifyImageUrl(img.url, 160)} alt={img.altText ?? product.title} className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -154,10 +200,7 @@ export default function Product() {
                 {formatPrice(variant.compareAtPrice.amount, currency)}
               </span>
             )}
-            <StockBadge
-              available={variant?.availableForSale ?? false}
-              qty={variant?.quantityAvailable ?? null}
-            />
+            <StockBadge available={variant?.availableForSale ?? false} qty={variant?.quantityAvailable ?? null} />
           </div>
 
           {/* Variant selector */}
@@ -171,9 +214,7 @@ export default function Product() {
                     <div className="flex flex-wrap gap-2">
                       {option.values.map((value) => {
                         const matchingVariant = variants.find((v) =>
-                          v.selectedOptions.some(
-                            (o) => o.name === option.name && o.value === value
-                          )
+                          v.selectedOptions.some((o) => o.name === option.name && o.value === value)
                         );
                         const active = variant?.selectedOptions.some(
                           (o) => o.name === option.name && o.value === value
@@ -185,9 +226,7 @@ export default function Product() {
                             onClick={() => matchingVariant && setSelectedVariantId(matchingVariant.id)}
                             disabled={!matchingVariant?.availableForSale}
                             className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                              active
-                                ? "border-crimson bg-crimson text-crimson-foreground"
-                                : "border-border bg-card hover:border-crimson"
+                              active ? "border-crimson bg-crimson text-crimson-foreground" : "border-border bg-card hover:border-crimson"
                             } disabled:opacity-40`}
                           >
                             {value}
@@ -202,55 +241,51 @@ export default function Product() {
           )}
 
           {/* Quantity + Add to Cart */}
-          <CartForm
-            route="/cart"
-            inputs={{ lines: [{ merchandiseId: variant?.id ?? "", quantity: qty }] }}
-            action={CartForm.ACTIONS.LinesAdd}
-          >
-            {(fetcher) => (
-              <div className="flex items-center gap-3">
-                {/* Qty selector */}
-                <div className="flex items-center rounded-lg border border-border">
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-8 text-center text-sm font-semibold">{qty}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => q + 1)}
-                    className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
+          <div className="flex items-center gap-3">
+            {/* Qty selector */}
+            <div className="flex items-center rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="w-8 text-center text-sm font-semibold">{qty}</span>
+              <button
+                type="button"
+                onClick={() => setQty((q) => q + 1)}
+                className="grid h-11 w-11 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
 
-                {/* Add to Cart */}
-                <button
-                  type="submit"
-                  disabled={!variant?.availableForSale || fetcher.state !== "idle"}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-crimson px-6 py-3 text-sm font-bold uppercase tracking-wide text-crimson-foreground transition-colors hover:bg-rich-red disabled:opacity-50"
-                >
-                  {fetcher.state !== "idle"
-                    ? "Adding…"
-                    : variant?.availableForSale
-                    ? "Add to Cart"
-                    : "Out of Stock"}
-                </button>
+            {/* Add to Cart */}
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!variant?.availableForSale || isLoading}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-crimson px-6 py-3 text-sm font-bold uppercase tracking-wide text-crimson-foreground transition-colors hover:bg-rich-red disabled:opacity-50"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : variant?.availableForSale ? (
+                "Add to Cart"
+              ) : (
+                "Out of Stock"
+              )}
+            </button>
 
-                {/* Wishlist */}
-                <button
-                  type="button"
-                  className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-crimson hover:text-crimson"
-                >
-                  <Heart className="h-5 w-5" />
-                </button>
-              </div>
-            )}
-          </CartForm>
+            {/* Wishlist */}
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product.id)}
+              className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-crimson hover:text-crimson"
+            >
+              <Heart className={`h-5 w-5 ${wishlisted ? "fill-crimson text-crimson" : ""}`} />
+            </button>
+          </div>
 
           {/* Trust badges */}
           <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-muted/40 p-4">
